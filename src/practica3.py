@@ -102,6 +102,7 @@ if __name__ == "__main__":
 			if msg == 'q':
 				break
 			elif msg == '1':
+				print("#### Datos enviados: {}".format(icmp_data))
 				sendICMPMessage(icmp_data,ICMP_ECHO_REQUEST_TYPE,ICMP_ECHO_REQUEST_CODE,ICMP_ID,ICMP_SEQNUM,struct.unpack('!I',socket.inet_aton(args.dstIP))[0])
 				ICMP_SEQNUM += 1
 			elif msg == '2':

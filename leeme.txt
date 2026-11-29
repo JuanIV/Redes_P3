@@ -31,8 +31,20 @@ IMPLEMENTACION:
     mayúsculas ('A'-'Z'), codificándola a bytes para pasarla como datos al Echo Request.
 
 
+- ip.py:
+  * Se loggean correctamente todos los fragmentos ip que llegan a la terminal y se
+    descartan aquellos cuyo offset es distinto de 0.
+  * Se llama a funciones de los diferentes protocolos a nivel IP para procesar paquetes
+    ICMP y UDP.
+  * Fragmenta los datagramas de tamaño mayor al MTU. Obtiene el tamaño de fragmento usando 
+    el múltiplo de 8 más cercano por abao al MTU - tamaño de cabecera. Se envían tantos 
+    cuantos sean necesarios para enviar toda la información de paquete.
 
-- titi, pones aqui lo tuyo
+- icmp.py:
+  * Construye los datagramas ICMP de request y reply y los envía a través de IP.
+  * Debido a que el checksum se realiza con cabecera + payload completo de icmp, los 
+    paquetes que se intentan enviar de tamaño > MTU no consiguen pasar la comprobación de 
+    checksum por la falta de reensamblado.
 
 
 PRUEBAS:
@@ -72,3 +84,38 @@ PRUEBAS:
         la dirección destino es justo la MAC de 10.0.0.3, la gateway (se puede ver la 
         MAC en la terminal de h1 de la derecha), que es justo lo que esperaríamos que
         pasase.
+
+  PRUEBAS DE ICMP:
+    Para comprobar que el protocolo ICMP funciona correctamente, se hacen los dos tipos de
+    pruebas que indica el enunciado:
+
+    Las primeras 4 pruebas se ejecutan con 2 hosts, h1 y h2, con IP de destino la de la otra
+    interfaz. En cada prueba se añaden opciones de ejecución para comprobar diferentes 
+    del programa.
+
+    * Pruebas 1 y 2, Echo request y reply sin fragmentación:
+      - En ambas pruebas se comprueba que se realiza correctamente un ping entre interfaces:
+      - Se manda el datagrama IP de h1 a h2.
+      - Se registra en h2 que ha recibido el datagrama y manda la respuesta
+      - h1 recibe la respuesta de h2 y calcula el RTT
+      - h1 además recibe la respuesta del sistema (IPID 22052 y 37830 en P1 y P2 respectivamente)
+      - Los paquetes quedan registrados en Wireshark
+      - En P2 se ve que el tamaño de cabecera es de 32 bytes en vez de los 20 de P1. Esto indica
+        que las opciones se han añadido a la cabecera y se procesan adecuadamente.
+
+    * Pruebas 3 y 4, Echo request y reply con fragmentación:
+      - Se añade al comando de inicialización la opción de --icmpsize para especificar cuántos 
+        bytes son mandados (Número de letras del abecedario)
+      - Usamos la misma configuración que las pruebas 1 y 2.
+      - Esta vez, al no poder comprobarse correctamente el checksum, no se realiza la respuesta
+        del programa
+      - h1 recibe la respuesta del sistema, pero al no poder reensamblar, no pasa el checksum y 
+        no se muestra el TTL
+      - Llegan todos los datos enviados, se comprueba en Wireshark: 
+        3*1510 + 662 - 4*14 (cabeceras ethernet) - 4*32 (cabeceras ip con opts) - 8 (cabecera icmp del primer fragmento) = 5000
+
+    * Prueba 5, Comando ping de Linux:
+      - Se llama al comando ping con la ip destino de h1
+      - Por cada paquete request llegan 2 de reply 
+      - Correctamente se marca uno de estos como DUP
+      - Aparecen todos los paquetes en wireshark.
